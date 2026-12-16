@@ -9,12 +9,27 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, ChevronDown, ChevronUp } from "lucide-react"
+import { Plus, ChevronDown, ChevronUp, Search, Music2, ExternalLink } from "lucide-react"
 import type { Instrument, InstrumentElement, ElementEvaluation } from "@/lib/types/database"
 import { MusicNoteRating } from "@/components/music-note-rating"
 
+interface SpotifySearchTrack {
+  id: string
+  title: string
+  artist: string
+  album: string
+  artwork: string | null
+  spotifyUrl: string
+  durationMs: number
+}
+
 export function NewSongForm() {
   const [title, setTitle] = useState("")
+  const [spotifyQuery, setSpotifyQuery] = useState("")
+  const [spotifyTracks, setSpotifyTracks] = useState<SpotifySearchTrack[]>([])
+  const [spotifyError, setSpotifyError] = useState<string | null>(null)
+  const [isSearchingSpotify, setIsSearchingSpotify] = useState(false)
+  const [selectedSpotifyTrack, setSelectedSpotifyTrack] = useState<string | null>(null)
   const [artist, setArtist] = useState("")
   const [partitionUrl, setPartitionUrl] = useState("")
   const [musicUrl, setMusicUrl] = useState("")
@@ -127,6 +142,40 @@ export function NewSongForm() {
     }
   }
 
+  const searchSpotify = async () => {
+    const query = spotifyQuery.trim()
+    if (query.length < 2) {
+      setSpotifyError("Saisissez au moins 2 caractères.")
+      setSpotifyTracks([])
+      return
+    }
+
+    setIsSearchingSpotify(true)
+    setSpotifyError(null)
+    setSpotifyTracks([])
+
+    try {
+      const response = await fetch(`/api/spotify/search?q=${encodeURIComponent(query)}`)
+      const data = (await response.json()) as { tracks?: SpotifySearchTrack[]; error?: string }
+      if (!response.ok) throw new Error(data.error ?? "La recherche Spotify a échoué.")
+      setSpotifyTracks(data.tracks ?? [])
+      if (!data.tracks?.length) setSpotifyError("Aucun morceau trouvé. Essayez un autre titre ou artiste.")
+    } catch (error) {
+      setSpotifyError(error instanceof Error ? error.message : "La recherche Spotify a échoué.")
+    } finally {
+      setIsSearchingSpotify(false)
+    }
+  }
+
+  const selectSpotifyTrack = (track: SpotifySearchTrack) => {
+    setTitle(track.title)
+    setArtist(track.artist)
+    setMusicUrl(track.spotifyUrl)
+    setSelectedSpotifyTrack(track.id)
+    setSpotifyTracks([])
+    setSpotifyError(null)
+  }
+
   const getLevelLabel = (level: number | null): string => {
     switch (level) {
       case 1:
@@ -171,10 +220,80 @@ export function NewSongForm() {
               type="text"
               required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value)
+                setSelectedSpotifyTrack(null)
+              }}
               className="w-full h-10 px-3 border-2 border-foreground bg-transparent font-sans text-lg"
             />
           </div>
+
+          <section className="space-y-3 border-2 border-foreground p-4" aria-labelledby="spotify-search-heading">
+            <div>
+              <h3 id="spotify-search-heading" className="font-sans text-lg font-bold uppercase text-foreground">
+                Choisir sur Spotify
+              </h3>
+              <p className="font-sans text-base text-muted-foreground">
+                Recherchez un titre ou un artiste, puis sélectionnez le bon morceau.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <label htmlFor="spotify-track-search" className="sr-only">Rechercher un titre ou un artiste sur Spotify</label>
+              <input
+                id="spotify-track-search"
+                type="search"
+                value={spotifyQuery}
+                onChange={(event) => setSpotifyQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                    event.preventDefault()
+                    void searchSpotify()
+                  }
+                }}
+                placeholder="Ex. La vie en rose, Édith Piaf"
+                maxLength={100}
+                className="h-10 min-w-0 flex-1 border-2 border-foreground bg-transparent px-3 font-sans text-lg"
+              />
+              <Button type="button" onClick={() => void searchSpotify()} disabled={isSearchingSpotify} className="font-sans text-base font-bold">
+                {isSearchingSpotify ? "Recherche…" : <><Search aria-hidden="true" /> Rechercher</>}
+              </Button>
+            </div>
+            {spotifyError && (
+              <p role="status" className="font-sans text-base text-muted-foreground">
+                {spotifyError}
+                {spotifyError.includes("SPOTIFY_CLIENT_ID") && (
+                  <span className="block">Dans Vercel, ouvrez Settings → Vars et ajoutez ces deux variables côté serveur (sans préfixe NEXT_PUBLIC). Redémarrez ensuite l’application.</span>
+                )}
+              </p>
+            )}
+            {spotifyTracks.length > 0 && (
+              <ul className="flex flex-col divide-y-2 divide-border border-y-2 border-border" aria-label="Résultats Spotify">
+                {spotifyTracks.map((track) => (
+                  <li key={track.id}>
+                    <button
+                      type="button"
+                      onClick={() => selectSpotifyTrack(track)}
+                      className="flex w-full items-center gap-3 py-3 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {track.artwork ? (
+                        <img src={track.artwork} alt={`Pochette de ${track.album}`} width={48} height={48} className="size-12 shrink-0 object-cover" />
+                      ) : (
+                        <span className="flex size-12 shrink-0 items-center justify-center bg-muted" aria-hidden="true"><Music2 /></span>
+                      )}
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-sans text-base font-bold">{track.title}</span>
+                        <span className="truncate font-sans text-sm text-muted-foreground">{track.artist} · {track.album}</span>
+                      </span>
+                      <ExternalLink aria-hidden="true" className="shrink-0" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {selectedSpotifyTrack && (
+              <p role="status" className="font-sans text-base font-bold text-primary">Morceau Spotify sélectionné : les champs titre, artiste et lien ont été remplis.</p>
+            )}
+          </section>
 
           <div className="space-y-1.5">
             <label className="font-sans text-lg font-bold uppercase text-foreground">
@@ -183,7 +302,10 @@ export function NewSongForm() {
             <input
               type="text"
               value={artist}
-              onChange={(e) => setArtist(e.target.value)}
+              onChange={(e) => {
+                setArtist(e.target.value)
+                setSelectedSpotifyTrack(null)
+              }}
               className="w-full h-10 px-3 border-2 border-foreground bg-transparent font-sans text-lg"
             />
           </div>
@@ -205,7 +327,10 @@ export function NewSongForm() {
             </label>
             <input
               value={musicUrl}
-              onChange={(e) => setMusicUrl(e.target.value)}
+              onChange={(e) => {
+                setMusicUrl(e.target.value)
+                setSelectedSpotifyTrack(null)
+              }}
               className="w-full h-10 px-3 border-2 border-foreground bg-transparent font-sans text-lg"
             />
           </div>
