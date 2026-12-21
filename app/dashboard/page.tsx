@@ -2,17 +2,20 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { SongList } from "@/components/song-list";
+import { SongSortSelect } from "@/components/song-sort-select";
 import { DashboardMenu } from "@/components/dashboard-menu";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { buildDashboardHref, resolveSongSort } from "@/lib/song-sort";
 
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; sort?: string }>;
 }) {
   const supabase = await createClient();
-  const { page } = await searchParams;
+  const { page, sort: sortParam } = await searchParams;
+  const sort = resolveSongSort(sortParam);
 
   const {
     data: { user },
@@ -23,9 +26,7 @@ export default async function DashboardPage({
   }
 
   // Pagination settings
-  const currentPage = Number(page) || 1;
   const itemsPerPage = 9;
-  const offset = (currentPage - 1) * itemsPerPage;
 
   // Get total count for pagination
   const { count } = await supabase
@@ -34,12 +35,16 @@ export default async function DashboardPage({
     .eq("user_id", user.id);
 
   const totalPages = Math.ceil((count || 0) / itemsPerPage);
+  const requestedPage = Math.floor(Number(page)) || 1;
+  const currentPage = Math.min(Math.max(requestedPage, 1), Math.max(totalPages, 1));
+  const offset = (currentPage - 1) * itemsPerPage;
 
   const { data: songs } = await supabase
     .from("songs")
     .select("*")
     .eq("user_id", user.id)
-    .order("updated_at", { ascending: false })
+    .order(sort.column, { ascending: sort.ascending })
+    .order("id", { ascending: true })
     .range(offset, offset + itemsPerPage - 1);
 
   // Get evaluations for the songs to calculate average scores
@@ -92,16 +97,20 @@ export default async function DashboardPage({
           <DashboardMenu />
         </div>
 
-        <Button
-          asChild
-          size="lg"
-          className="font-bold text-lg uppercase px-6 sm:px-8 py-3 sm:py-4 h-auto mb-8"
-        >
-          <Link href="/dashboard/songs/new">
-            <span>{"Ajouter une melodie"}</span>
-            <Plus className="h-5 w-5" strokeWidth={3} />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <Button
+            asChild
+            size="lg"
+            className="font-bold text-lg uppercase px-6 sm:px-8 py-3 sm:py-4 h-auto"
+          >
+            <Link href="/dashboard/songs/new">
+              <span>{"Ajouter une melodie"}</span>
+              <Plus className="h-5 w-5" strokeWidth={3} />
+            </Link>
+          </Button>
+
+          <SongSortSelect value={sort.value} />
+        </div>
 
         {/* Song list */}
         <SongList songs={songs || []} songScores={songScores} />
@@ -111,7 +120,9 @@ export default async function DashboardPage({
           <div className="flex items-center justify-center gap-4 mt-10">
             <Link
               href={
-                currentPage > 1 ? `/dashboard?page=${currentPage - 1}` : "#"
+                currentPage > 1
+                  ? buildDashboardHref(currentPage - 1, sort.value)
+                  : "#"
               }
               className={`text-[#000000] ${currentPage <= 1 ? "opacity-30 pointer-events-none" : ""}`}
             >
@@ -147,7 +158,7 @@ export default async function DashboardPage({
               return (
                 <Link
                   key={pageNum}
-                  href={`/dashboard?page=${pageNum}`}
+                  href={buildDashboardHref(pageNum, sort.value)}
                   className={`font-sans text-2xl tracking-tight ${
                     pageNum === currentPage ? "font-bold" : "font-normal"
                   } text-[#000000]`}
@@ -160,7 +171,7 @@ export default async function DashboardPage({
             <Link
               href={
                 currentPage < totalPages
-                  ? `/dashboard?page=${currentPage + 1}`
+                  ? buildDashboardHref(currentPage + 1, sort.value)
                   : "#"
               }
               className={`text-[#000000] ${currentPage >= totalPages ? "opacity-30 pointer-events-none" : ""}`}
