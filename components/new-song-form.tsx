@@ -212,29 +212,13 @@ export function NewSongForm() {
             Information sur le morceau
           </h2>
 
-          <div className="space-y-1.5">
-            <label className="font-sans text-lg font-bold uppercase text-foreground">
-              Titre du morceau <span className="text-destructive">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value)
-                setSelectedSpotifyTrack(null)
-              }}
-              className="w-full h-10 px-3 border-2 border-foreground bg-transparent font-sans text-lg"
-            />
-          </div>
-
-          <section className="space-y-3 border-2 border-foreground p-4" aria-labelledby="spotify-search-heading">
+                    <section className="space-y-3 border-2 border-foreground p-4" aria-labelledby="spotify-search-heading">
             <div>
               <h3 id="spotify-search-heading" className="font-sans text-lg font-bold uppercase text-foreground">
-                Choisir sur Spotify
+                Rechercher sur Spotify
               </h3>
-              <p className="font-sans text-base text-muted-foreground">
-                Recherchez un titre ou un artiste, puis sélectionnez le bon morceau.
+              <p className="font-sans text-base text-foreground">
+                Recherchez un titre ou un artiste puis sélectionnez le morceau.
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -250,9 +234,8 @@ export function NewSongForm() {
                     void searchSpotify()
                   }
                 }}
-                placeholder="Ex. La vie en rose, Édith Piaf"
                 maxLength={100}
-                className="h-10 min-w-0 flex-1 border-2 border-foreground bg-transparent px-3 font-sans text-lg"
+                className="min-w-0 flex-1 border-2 border-foreground bg-transparent px-3 font-sans text-lg"
               />
               <Button type="button" onClick={() => void searchSpotify()} disabled={isSearchingSpotify} className="font-sans text-base font-bold">
                 {isSearchingSpotify ? "Recherche…" : <><Search aria-hidden="true" /> Rechercher</>}
@@ -294,6 +277,22 @@ export function NewSongForm() {
               <p role="status" className="font-sans text-base font-bold text-primary">Morceau Spotify sélectionné : les champs titre, artiste et lien ont été remplis.</p>
             )}
           </section>
+
+          <div className="space-y-1.5">
+            <label className="font-sans text-lg font-bold uppercase text-foreground">
+              Titre du morceau <span className="text-destructive">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value)
+                setSelectedSpotifyTrack(null)
+              }}
+              className="w-full h-10 px-3 border-2 border-foreground bg-transparent font-sans text-lg"
+            />
+          </div>
 
           <div className="space-y-1.5">
             <label className="font-sans text-lg font-bold uppercase text-foreground">
